@@ -214,6 +214,19 @@ append a later `source.kind:'provider'` title. `sessionQuery.readSession(id)` re
 complete detached event log, so V0.2 mirrors the official last-wins fold over that existing
 snapshot and never invokes an LLM itself.
 
+### F18 — Current-session authorization boundary (Host view Context)
+
+The DSH fork at `a3b1904dbe584d3c8f8003f2e725c2fafee30892` binds the displayed Session to
+the physical Gateway WebSocket and exposes a unary-only Typert `view` receiver. Navigation
+immediately invalidates the prior binding and active view calls; socket disposal destroys
+the binding. The plugin's Remote descriptors carry no caller-selected identity, and the
+Host reads the bound Session through `sessionQuery`. The raw
+`/api/conversation.export` and `/api/conversation.turns` routes remain removed.
+
+This practical boundary trusts DSH's built-in Gateway and Session Controller Client. It
+prevents ordinary plugin calls from choosing another Session, but does not attempt native
+view attestation or defend against malicious code already executing in the DSH Web origin.
+
 ## Stage 0 spike architecture — TEST/DEBUG path only
 
 The JSONL artifact and the CLI below are the **test/debug harness**. They
@@ -258,41 +271,43 @@ Deterministic rules (documented here and enforced by tests):
    later section is appended, a still-open backtick or tilde fence in the current message
    is closed with the same fence character and length; balanced Markdown is unchanged.
 
-## V0.1 production architecture
+## Current production architecture
 
 ```text
-conversation.session.header.utilities (current sessionId)
-      │  POST /api/conversation.export (same-origin JSON request)
+conversation.session.header.utilities (current DSH view)
+      │  global view Remote — no identity argument
       ▼
-Host trust boundary (DSH Host/Origin rules + bounded request body)
-      │  sessionQuery.readSession(sessionId)
+view-scoped conversationExporter Remote
+      │  Gateway resolves the physical socket's Host binding
       ▼
-detached validated SessionLogSnapshot.events
+Host view Context supplies viewSessionId
+      │  sessionQuery snapshots header + events
+      ▼
+immutable live-Session snapshot
       │  extract title + conversation → render protected Markdown
       ▼
-text/markdown response (no-store, nosniff)
-      │  RFC 5987 UTF-8 filename → Blob → hidden anchor click → revoke
+strict {filename, markdown} result
+      │  Blob → hidden anchor click → revoke
       ▼
 <sanitized-title>--<short-session-id>.md
 ```
 
 The host performs all conversation processing locally. The browser receives only the
-finished Markdown over the same DSH origin. The JSONL artifact/CLI remain test/debug
-infrastructure and are not used by the production route. The official `/api/session.export`
-and its **Session log** action are not replaced, patched, or intercepted.
+finished Markdown through DSH's existing local Remote carrier. The JSONL artifact/CLI
+remain test/debug infrastructure and are not used by production. The official
+`/api/session.export` and its **Session log** action are not replaced, patched, or
+intercepted.
 
 ## V0.3 selective-turn extension
 
-The V0.1/V0.2 full export request remains unchanged: `{sessionId}` sent to
-`/api/conversation.export` still takes the fast `readSession → extract → render` path and
-returns the full conversation Markdown.
+Full export calls the view-scoped `export({})` Remote and takes the fast live Session →
+extract → render path. The plugin request has no session-identity field.
 
 ```text
-Select turns… (current sessionId)
-      │  POST /api/conversation.turns
+Select turns… (current physical-view Remote)
+      │  turns() — no arguments
       ▼
-same Host/Origin + JSON + 4 KiB request boundary
-      │  sessionQuery.readSession(sessionId)
+exact Host-bound view Session
       ▼
 extractConversation(events) — existing privacy filter
       │  discard raw turn ids; collapse whitespace; cap previews at 180 characters
@@ -300,16 +315,16 @@ extractConversation(events) — existing privacy filter
 {turns: [{index, human, assistant|null}]} → scrollable one-checkbox-per-turn dialog
       │  non-empty include/exclude indexes, or compact bitset for large selections
       ▼
-POST /api/conversation.export {sessionId, selection}
-      │  readSession → extract canonical entries → validate/filter in source order
+export({selection}) — selection only
+      │  live Session → extract canonical entries → validate/filter in source order
       ▼
 existing renderConversation + title + filename + Blob download
 ```
 
-The selector response is deliberately not a general conversation API. It contains only
+The selector result is deliberately not a general conversation API. It contains only
 the minimum UI model derived from canonical export entries: a zero-based opaque index and
-bounded Human/final-Assistant previews. It omits the session id (already held by the
-requesting component), title, unbounded message bodies, DSH turn ids, raw events, reasoning,
+bounded Human/final-Assistant previews. It omits the session id, title, unbounded message
+bodies, DSH turn ids, raw events, reasoning,
 tools, injected context, usage, paths, and runtime metadata.
 
 Selection is an extra host-side stage between canonical extraction and the existing
@@ -321,9 +336,11 @@ default all-selected request constant-size; a validated base64 bitset keeps larg
 arbitrary selections inside the unchanged 4 KiB request limit. Both client and host block
 zero selected turns.
 
-Both plugin-owned routes use the same local same-origin trust fence, bounded JSON body,
-`no-store`, and `nosniff` response policy. The extraction, privacy, title, filename,
-Markdown renderer, CLI/debug path, and official Session Log endpoint remain unchanged.
+Both methods are unary view-only strict Remotes. DSH selects their receiver from the
+calling physical WebSocket's Host binding; a missing or stale binding fails before conversation content is returned.
+The client also discards an asynchronous result after that component navigates to another
+session. The extraction, privacy, title, filename, Markdown renderer, CLI/debug path, and
+official Session Log endpoint remain unchanged.
 
 ## Open questions
 

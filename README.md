@@ -59,8 +59,10 @@ profile:
 npx @deepseek-ai/dsh plugin --profile web add dsh-conversation-exporter@latest
 ```
 
-Adding the package to the `web` profile activates its host and browser components. If DSH
-Web is already running, stop it and restart it so the profile is recomposed:
+Issue #1's review candidate must run on the DSH fork commit listed under Compatibility;
+the stock npm runtime does not yet provide the required view Context. Adding the package
+to that fork's `web` profile activates its host and browser components. If DSH Web is
+already running, stop it and restart it so the profile is recomposed:
 
 ```bash
 npx @deepseek-ai/dsh web
@@ -86,8 +88,10 @@ human message is retained as `[Image omitted]`.
 
 ## Privacy
 
-Exporting is local-only. The plugin reads the selected DSH session through the local DSH
-runtime and returns the Markdown to the same local Web application. It has no upload,
+Exporting is local-only. Each DSH Web view receives a Host-bound export capability for
+the conversation currently open in that physical view. Export RPCs carry no session,
+Agent, view, lease, or token identity, and the host refuses a stale view binding before
+reading conversation content. The plugin returns Markdown only to the same local Web application. It has no upload,
 cloud storage, telemetry, or analytics path. The repository contains only hand-written,
 sanitized test conversations. The selector receives only short previews derived from the
 already-filtered conversation. The selector and Markdown export exclude reasoning, tool
@@ -104,11 +108,15 @@ calls and results, injected context, runtime metadata, and raw Session Log data.
   a message otherwise ends inside a fenced code block.
 - Images are not embedded; an image-only human message is represented by the
   `[Image omitted]` placeholder.
+- View isolation trusts the built-in DSH Web runtime; it is not hardened against malicious
+  same-origin JavaScript, DevTools users, or handcrafted Gateway WebSocket traffic.
 
 ## Compatibility
 
-DSH is developer-preview software and its plugin APIs may change. V0.3 targets
-`@deepseek-ai/dsh@0.1.0-rc.6`; a later DSH version may require an exporter update.
+DSH is developer-preview software and its plugin APIs may change. Issue #1 requires the
+Host-owned Web-view Context in the `liuyuelintop/deepseek-harness` fork at commit
+`a3b1904dbe584d3c8f8003f2e725c2fafee30892`; stock `0.1.2-alpha.2` and older releases are
+not compatible.
 
 ## Development
 

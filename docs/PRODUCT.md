@@ -26,6 +26,13 @@ A person who used DSH Web to get work done and now wants to keep, share, or re-a
 - storing it in Git or a notes system;
 - attaching it to ChatGPT, Codex, or Claude as context.
 
+## Product scale and prioritization
+
+This is a personal and small-community plugin. Prefer simple, maintainable solutions that
+work for normal DSH use. Engineering effort must stay proportional to observed adoption,
+actual user harm, and concrete failure evidence; speculative defenses against deliberate
+same-origin or local attacks are not product priorities unless the risk profile changes.
+
 ## V0.1 outcome
 
 One button in DSH Web, next to the existing "Session log" export, that downloads the
@@ -78,9 +85,9 @@ Human and Assistant bubbles cannot be selected independently.
 | Audience | debugging, recovery, forensics | humans, other AI assistants, Git/notes |
 
 The exporter consumes the same session-log event data the official export ships
-(`session.jsonl`): in production via the runtime `sessionQuery.readSession` service, and in
-the test/debug CLI via the JSONL artifact. The two stay compatible without sharing code or
-product surface.
+(`session.jsonl`): in production from the exact Session selected by DSH's Host-owned
+physical-Web-view Context, and in the test/debug CLI via the JSONL artifact. The two
+stay compatible without sharing code or product surface.
 
 ## Product defaults
 
@@ -98,16 +105,18 @@ product surface.
    selections; the host restores chronological order regardless of selection request
    ordering.
 
-## V0.1 implementation decision
+## Production implementation decision
 
-V0.1 uses a same-origin host-served Markdown response followed by a browser Blob download.
-This follows DSH's host-streamed Session Log precedent while keeping the clean export as a
-separate additive action and avoiding JSON/RPC encoding overhead for large conversations.
+The browser contribution calls a global unary Typert view Remote. DSH binds its physical
+Gateway socket to the displayed Session; the plugin never accepts session, Agent, view,
+lease, or token identity as business input. The Host resolves the bound Session and
+returns the filtered Markdown or bounded previews, after which the browser uses a Blob
+download. The clean export remains a separate additive action.
 
 V0.2 does not call an LLM. It folds already-recorded `session/title` events and otherwise
 keeps the V0.1 privacy and extraction boundaries unchanged.
 
-V0.3 adds a same-origin host response containing only bounded previews of the already
+V0.3 adds a Host response containing only bounded previews of the already
 privacy-filtered canonical turns. The browser receives opaque chronological indexes and
 short Human/Assistant previews, never raw events, DSH turn ids, reasoning, tools,
 injections, runtime metadata, or full session logs. Selected indexes are validated and

@@ -74,23 +74,26 @@ Production integration acceptance (always on):
 
 - Package declares one DSH bundle patch and one Web client entry; installing the bundle
   composes one `conversation-exporter` row without editing DSH or global configuration.
-- Host injects `sessionQuery`, `webServer`, and `webRuntime`; the export route calls
-  `sessionQuery.readSession(sessionId)` and feeds its detached events directly to the
+- Host registers strict `conversationExporter/export` and `conversationExporter/turns`
+  Remote methods whose receiver is DSH's Host-owned physical-Web-view Context. Neither method
+  has a caller-supplied session, Agent, view, lease, or token parameter.
+- Before reading, the Host resolves the Context's bound `viewSessionId` through
+  `sessionQuery`, then snapshots only that Session's header/events into the
   accepted `extract → render` core (no JSONL production hop).
-- The plugin-owned route mirrors DSH's Host/Origin trust fence, accepts JSON POST only,
-  bounds the request body, returns `no-store` Markdown, and does not leak operational
-  failure details to the browser.
-- The plugin adds exact `/api/conversation.export` and `/api/conversation.turns` routes
-  only; both share the Host/Origin, JSON, bounded-body, `no-store`, `nosniff`, and generic
-  failure boundary. `/api/session.export` remains untouched.
+- A different, missing, or stale view Context returns no previews, Markdown, identity,
+  conversation content, or operational detail. Business rejections expose only stable
+  safe codes; client carrier failures become generic copy.
 - Client registers one additive contribution containing **Export Chat** and
   **Select turns…** in `conversation.session.header.utilities`; it does not replace or
   intercept **Session log**.
-- Full export posts only the current framework-supplied `sessionId`; the selective path
-  additionally posts only the validated compact selection model. Both create a Markdown
-  Blob, decode the server's RFC 5987 UTF-8 filename, download it, and revoke the object URL.
+- Client calls the global view Remote with `{}` or the compact selection model only. The
+  displayed Session binding is owned by DSH's Gateway transport, not plugin request data.
+  Both paths create a Markdown
+  Blob, download the Host-validated filename, and revoke the object URL.
+- Concurrent physical views hold independent Host bindings, and a reply from a view that has
+  navigated to another session cannot start a download.
 - Production tests re-run the accepted normal, image-only, and incomplete-turn behavior
-  against a `readSession`-shaped snapshot, plus host/client selection integration.
+  against a Session Query snapshot, plus host/client selection and isolation tests.
 
 ## Verification commands
 
