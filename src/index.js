@@ -6,7 +6,7 @@
  * logText is the official DSH session-log JSONL artifact text (decompress
  * `.jsonl.zstd` first; the CLI does this transparently). The JSONL/CLI path is
  * the TEST/DEBUG path; the production read path feeds the same extract/render
- * core from `sessionQuery.readSession` (see docs/ARCHITECTURE.md).
+ * core from the exact live Agent Session (see docs/ARCHITECTURE.md).
  */
 
 import { parseSessionLog } from './lib/sessionlog.js';

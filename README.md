@@ -86,8 +86,10 @@ human message is retained as `[Image omitted]`.
 
 ## Privacy
 
-Exporting is local-only. The plugin reads the selected DSH session through the local DSH
-runtime and returns the Markdown to the same local Web application. It has no upload,
+Exporting is local-only. Each DSH Web view receives an Agent-scoped export capability for
+the conversation currently open in that view. The browser cannot submit a session id to
+redirect an export, and the host refuses a stale Agent scope before reading conversation
+content. The plugin returns Markdown only to the same local Web application. It has no upload,
 cloud storage, telemetry, or analytics path. The repository contains only hand-written,
 sanitized test conversations. The selector receives only short previews derived from the
 already-filtered conversation. The selector and Markdown export exclude reasoning, tool
@@ -107,8 +109,9 @@ calls and results, injected context, runtime metadata, and raw Session Log data.
 
 ## Compatibility
 
-DSH is developer-preview software and its plugin APIs may change. V0.3 targets
-`@deepseek-ai/dsh@0.1.0-rc.6`; a later DSH version may require an exporter update.
+DSH is developer-preview software and its plugin APIs may change. The current plugin uses
+the Agent-scoped Remote APIs introduced in `@deepseek-ai/dsh@0.1.0-rc.7`; older DSH
+releases are not compatible.
 
 ## Development
 

@@ -13,6 +13,7 @@ Completed in V0.3.0:
   full-session export path.
 - Keep selector previews and filtering on the host privacy boundary.
 
-Still deferred:
+Completed after V0.3.0:
 
-- Consider restricting the host export route more tightly to the current session.
+- Replace caller-addressed export routes with DSH Agent-scoped Remotes so every view can
+  export only its own current conversation.

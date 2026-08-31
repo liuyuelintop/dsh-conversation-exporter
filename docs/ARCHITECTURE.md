@@ -214,6 +214,16 @@ append a later `source.kind:'provider'` title. `sessionQuery.readSession(id)` re
 complete detached event log, so V0.2 mirrors the official last-wins fold over that existing
 snapshot and never invokes an LLM itself.
 
+### F18 — Current-session authorization boundary (rc.7)
+
+DSH rc.7 registers an `agent` Context on both sides of Typert Remote: the client derives
+identity from `ctx.sessions.scope(...)`, while the Host resolves that identity to the live
+Agent's scoped Context. A Context-only descriptor therefore exposes no root/direct method.
+The Gateway fetches the service through that resolved Context, rebinding its `ctx`; the
+exporter then requires `ctx.agents.get(ctx.agent.id) === ctx.agent` and reads only
+`ctx.agent.session`. This is the authoritative current-view boundary used by production.
+The raw `/api/conversation.export` and `/api/conversation.turns` routes were removed.
+
 ## Stage 0 spike architecture — TEST/DEBUG path only
 
 The JSONL artifact and the CLI below are the **test/debug harness**. They
@@ -258,41 +268,43 @@ Deterministic rules (documented here and enforced by tests):
    later section is appended, a still-open backtick or tilde fence in the current message
    is closed with the same fence character and length; balanced Markdown is unchanged.
 
-## V0.1 production architecture
+## Current production architecture
 
 ```text
-conversation.session.header.utilities (current sessionId)
-      │  POST /api/conversation.export (same-origin JSON request)
+conversation.session.header.utilities (current DSH view)
+      │  ctx.sessions.scope(sessionId) — UI binding only
       ▼
-Host trust boundary (DSH Host/Origin rules + bounded request body)
-      │  sessionQuery.readSession(sessionId)
+Agent-scoped conversationExporter Remote (no identity business parameter)
+      │  DSH resolves wire identity to the exact live Agent Context
       ▼
-detached validated SessionLogSnapshot.events
+Host verifies agents.get(agent.id) === agent
+      │  snapshots agent.session.header + agent.session.events
+      ▼
+immutable live-Session snapshot
       │  extract title + conversation → render protected Markdown
       ▼
-text/markdown response (no-store, nosniff)
-      │  RFC 5987 UTF-8 filename → Blob → hidden anchor click → revoke
+strict {filename, markdown} result
+      │  Blob → hidden anchor click → revoke
       ▼
 <sanitized-title>--<short-session-id>.md
 ```
 
 The host performs all conversation processing locally. The browser receives only the
-finished Markdown over the same DSH origin. The JSONL artifact/CLI remain test/debug
-infrastructure and are not used by the production route. The official `/api/session.export`
-and its **Session log** action are not replaced, patched, or intercepted.
+finished Markdown through DSH's existing local Remote carrier. The JSONL artifact/CLI
+remain test/debug infrastructure and are not used by production. The official
+`/api/session.export` and its **Session log** action are not replaced, patched, or
+intercepted.
 
 ## V0.3 selective-turn extension
 
-The V0.1/V0.2 full export request remains unchanged: `{sessionId}` sent to
-`/api/conversation.export` still takes the fast `readSession → extract → render` path and
-returns the full conversation Markdown.
+Full export calls the Agent-scoped `export({})` Remote and takes the fast live Session →
+extract → render path. The plugin request has no session-identity field.
 
 ```text
-Select turns… (current sessionId)
-      │  POST /api/conversation.turns
+Select turns… (current scoped Remote)
+      │  turns() — no arguments
       ▼
-same Host/Origin + JSON + 4 KiB request boundary
-      │  sessionQuery.readSession(sessionId)
+exact live Agent Session
       ▼
 extractConversation(events) — existing privacy filter
       │  discard raw turn ids; collapse whitespace; cap previews at 180 characters
@@ -300,16 +312,16 @@ extractConversation(events) — existing privacy filter
 {turns: [{index, human, assistant|null}]} → scrollable one-checkbox-per-turn dialog
       │  non-empty include/exclude indexes, or compact bitset for large selections
       ▼
-POST /api/conversation.export {sessionId, selection}
-      │  readSession → extract canonical entries → validate/filter in source order
+export({selection}) — selection only
+      │  live Session → extract canonical entries → validate/filter in source order
       ▼
 existing renderConversation + title + filename + Blob download
 ```
 
-The selector response is deliberately not a general conversation API. It contains only
+The selector result is deliberately not a general conversation API. It contains only
 the minimum UI model derived from canonical export entries: a zero-based opaque index and
-bounded Human/final-Assistant previews. It omits the session id (already held by the
-requesting component), title, unbounded message bodies, DSH turn ids, raw events, reasoning,
+bounded Human/final-Assistant previews. It omits the session id, title, unbounded message
+bodies, DSH turn ids, raw events, reasoning,
 tools, injected context, usage, paths, and runtime metadata.
 
 Selection is an extra host-side stage between canonical extraction and the existing
@@ -321,9 +333,11 @@ default all-selected request constant-size; a validated base64 bitset keeps larg
 arbitrary selections inside the unchanged 4 KiB request limit. Both client and host block
 zero selected turns.
 
-Both plugin-owned routes use the same local same-origin trust fence, bounded JSON body,
-`no-store`, and `nosniff` response policy. The extraction, privacy, title, filename,
-Markdown renderer, CLI/debug path, and official Session Log endpoint remain unchanged.
+Both methods are Context-only strict Remotes. DSH selects their receiver from the calling
+view's Agent scope; a missing or stale scope fails before conversation content is returned.
+The client also discards an asynchronous result after that component navigates to another
+session. The extraction, privacy, title, filename, Markdown renderer, CLI/debug path, and
+official Session Log endpoint remain unchanged.
 
 ## Open questions
 
