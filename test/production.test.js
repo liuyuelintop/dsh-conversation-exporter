@@ -36,7 +36,7 @@ test('production snapshot uses the final provider title for document and filenam
   assert.equal(exported.markdown, golden('i-readable-title.md'));
 });
 
-test('production snapshot refuses a mismatched or malformed view Session', () => {
+test('production snapshot refuses a mismatched or malformed agent Session', () => {
   const value = snapshot('a-normal-chat.jsonl');
   assert.throws(() => exportSessionSnapshot('another-session', value), /different session/);
   assert.throws(() => exportSessionSnapshot(value.session.id, { session: value.session }), /no event array/);

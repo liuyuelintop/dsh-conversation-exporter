@@ -15,5 +15,5 @@ Completed in V0.3.0:
 
 Completed after V0.3.0:
 
-- Replace caller-addressed export routes with DSH Host-bound view Remotes so every physical
-  view can export only its own current conversation.
+- Replace caller-addressed export routes with DSH Agent-scoped Remotes so every view can
+  export only its own current conversation.

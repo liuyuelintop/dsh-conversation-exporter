@@ -59,10 +59,8 @@ profile:
 npx @deepseek-ai/dsh plugin --profile web add dsh-conversation-exporter@latest
 ```
 
-Issue #1's review candidate must run on the DSH fork commit listed under Compatibility;
-the stock npm runtime does not yet provide the required view Context. Adding the package
-to that fork's `web` profile activates its host and browser components. If DSH Web is
-already running, stop it and restart it so the profile is recomposed:
+Adding the package to the `web` profile activates its host and browser components. If DSH
+Web is already running, stop it and restart it so the profile is recomposed:
 
 ```bash
 npx @deepseek-ai/dsh web
@@ -88,10 +86,10 @@ human message is retained as `[Image omitted]`.
 
 ## Privacy
 
-Exporting is local-only. Each DSH Web view receives a Host-bound export capability for
-the conversation currently open in that physical view. Export RPCs carry no session,
-Agent, view, lease, or token identity, and the host refuses a stale view binding before
-reading conversation content. The plugin returns Markdown only to the same local Web application. It has no upload,
+Exporting is local-only. Each DSH Web view receives an Agent-scoped export capability for
+the conversation currently open in that view. The browser cannot submit a session id to
+redirect an export, and the host refuses a stale Agent scope before reading conversation
+content. The plugin returns Markdown only to the same local Web application. It has no upload,
 cloud storage, telemetry, or analytics path. The repository contains only hand-written,
 sanitized test conversations. The selector receives only short previews derived from the
 already-filtered conversation. The selector and Markdown export exclude reasoning, tool
@@ -111,10 +109,9 @@ calls and results, injected context, runtime metadata, and raw Session Log data.
 
 ## Compatibility
 
-DSH is developer-preview software and its plugin APIs may change. Issue #1 requires the
-Host-owned Web-view Context in the `liuyuelintop/deepseek-harness` fork at commit
-`5c256da8c50a2b7208503423be0ceb4a8fb249d0`; stock `0.1.2-alpha.2` and older releases are
-not compatible.
+DSH is developer-preview software and its plugin APIs may change. The current plugin uses
+the Agent-scoped Remote APIs introduced in `@deepseek-ai/dsh@0.1.0-rc.7`; older DSH
+releases are not compatible.
 
 ## Development
 

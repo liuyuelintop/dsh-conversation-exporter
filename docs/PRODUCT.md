@@ -78,8 +78,8 @@ Human and Assistant bubbles cannot be selected independently.
 | Audience | debugging, recovery, forensics | humans, other AI assistants, Git/notes |
 
 The exporter consumes the same session-log event data the official export ships
-(`session.jsonl`): in production from the exact Session selected by DSH's Host-owned
-physical-Web-view Context, and in the test/debug CLI via the JSONL artifact. The two
+(`session.jsonl`): in production from the exact live Agent Session selected by DSH's
+session-scoped Remote Context, and in the test/debug CLI via the JSONL artifact. The two
 stay compatible without sharing code or product surface.
 
 ## Product defaults
@@ -100,9 +100,9 @@ stay compatible without sharing code or product surface.
 
 ## Production implementation decision
 
-The browser contribution calls a global unary Typert view Remote. DSH binds its physical
-Gateway socket to the displayed Session; the plugin never accepts session, Agent, view,
-lease, or token identity as business input. The Host resolves the bound Session and
+The browser contribution resolves `ctx.sessions.scope(sessionId)` from the slot's current
+view and calls a Context-only Typert Remote. DSH carries that Context identity; the plugin
+never accepts a session id as business input. The Host verifies the exact live Agent and
 returns the filtered Markdown or bounded previews, after which the browser uses a Blob
 download. The clean export remains a separate additive action.
 
