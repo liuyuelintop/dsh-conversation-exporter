@@ -216,12 +216,16 @@ snapshot and never invokes an LLM itself.
 
 ### F18 — Current-session authorization boundary (Host view Context)
 
-The DSH fork at `5c256da8c50a2b7208503423be0ceb4a8fb249d0` binds the displayed Session to
+The DSH fork at `a3b1904dbe584d3c8f8003f2e725c2fafee30892` binds the displayed Session to
 the physical Gateway WebSocket and exposes a unary-only Typert `view` receiver. Navigation
 immediately invalidates the prior binding and active view calls; socket disposal destroys
 the binding. The plugin's Remote descriptors carry no caller-selected identity, and the
 Host reads the bound Session through `sessionQuery`. The raw
 `/api/conversation.export` and `/api/conversation.turns` routes remain removed.
+
+This practical boundary trusts DSH's built-in Gateway and Session Controller Client. It
+prevents ordinary plugin calls from choosing another Session, but does not attempt native
+view attestation or defend against malicious code already executing in the DSH Web origin.
 
 ## Stage 0 spike architecture — TEST/DEBUG path only
 

@@ -108,12 +108,14 @@ calls and results, injected context, runtime metadata, and raw Session Log data.
   a message otherwise ends inside a fenced code block.
 - Images are not embedded; an image-only human message is represented by the
   `[Image omitted]` placeholder.
+- View isolation trusts the built-in DSH Web runtime; it is not hardened against malicious
+  same-origin JavaScript, DevTools users, or handcrafted Gateway WebSocket traffic.
 
 ## Compatibility
 
 DSH is developer-preview software and its plugin APIs may change. Issue #1 requires the
 Host-owned Web-view Context in the `liuyuelintop/deepseek-harness` fork at commit
-`5c256da8c50a2b7208503423be0ceb4a8fb249d0`; stock `0.1.2-alpha.2` and older releases are
+`a3b1904dbe584d3c8f8003f2e725c2fafee30892`; stock `0.1.2-alpha.2` and older releases are
 not compatible.
 
 ## Development
