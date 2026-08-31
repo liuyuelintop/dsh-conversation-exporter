@@ -26,6 +26,13 @@ A person who used DSH Web to get work done and now wants to keep, share, or re-a
 - storing it in Git or a notes system;
 - attaching it to ChatGPT, Codex, or Claude as context.
 
+## Product scale and prioritization
+
+This is a personal and small-community plugin. Prefer simple, maintainable solutions that
+work for normal DSH use. Engineering effort must stay proportional to observed adoption,
+actual user harm, and concrete failure evidence; speculative defenses against deliberate
+same-origin or local attacks are not product priorities unless the risk profile changes.
+
 ## V0.1 outcome
 
 One button in DSH Web, next to the existing "Session log" export, that downloads the
