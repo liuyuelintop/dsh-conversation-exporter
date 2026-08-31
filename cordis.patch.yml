@@ -1,5 +1,5 @@
 # Add one dual-face plugin row to the Web profile. The host half owns the
-# agent-scoped Remote -> Markdown; dsh.client discovers the browser half from
+# Host-bound view Remote -> Markdown; dsh.client discovers the browser half from
 # the same package manifest and mounts its additive Session-header action.
 - insert:
     - id: conversation-exporter

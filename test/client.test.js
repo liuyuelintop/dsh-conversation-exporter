@@ -1,4 +1,4 @@
-/** Deterministic tests of the shipped, session-scoped DSH client artifact. */
+/** Deterministic tests of the shipped, view-scoped DSH client artifact. */
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,6 +24,7 @@ async function loadClient(responders = {}) {
   const stateWrites = [];
   const hookValues = [];
   let hook = 0;
+  let activeView = 'alpha';
   let objectUrlBlob;
   const revoked = [];
 
@@ -87,28 +88,26 @@ async function loadClient(responders = {}) {
     throw new Error(`unexpected client require: ${specifier}`);
   });
 
-  const remoteFor = (sessionId) => ({
+  const remote = {
     export: async (request) => {
-      calls.push({ sessionId, method: 'export', args: [request] });
-      return (responders[sessionId]?.export ?? (() => okExport()))(request);
+      calls.push({ view: activeView, method: 'export', args: [request] });
+      return (responders[activeView]?.export ?? (() => okExport()))(request);
     },
     turns: async () => {
-      calls.push({ sessionId, method: 'turns', args: [] });
-      return (responders[sessionId]?.turns ?? (() => ({
+      calls.push({ view: activeView, method: 'turns', args: [] });
+      return (responders[activeView]?.turns ?? (() => ({
         ok: true,
         value: { ok: true, value: { turns: [] } },
       })))();
     },
-  });
+  };
   const ctx = {
     remote: {
+      conversationExporter: remote,
       $mount: async (contribution) => {
         mounted = contribution;
         return () => {};
       },
-    },
-    sessions: {
-      scope: (sessionId) => ({ remote: { conversationExporter: remoteFor(sessionId) } }),
     },
     slots: {
       inject: (_name, callback) => callback(),
@@ -130,9 +129,13 @@ async function loadClient(responders = {}) {
     stateWrites,
     objectUrlBlob: () => objectUrlBlob,
     revoked,
-    props: (sessionId) => ({ sessionId, ...registration.options.inject(sessionId) }),
+    props: (sessionId) => {
+      activeView = sessionId;
+      return { sessionId, ...registration.options.inject(sessionId) };
+    },
     render: (sessionId) => {
       hook = 0;
+      activeView = sessionId;
       return registration.component({ sessionId, ...registration.options.inject(sessionId) });
     },
   };
@@ -158,43 +161,46 @@ function button(root, label) {
   return elements(root).find((element) => element.type === 'button' && element.props.children === label);
 }
 
-test('client mounts only Context Remote methods and exports without a session identity argument', async () => {
+test('client mounts only view Remote methods and exports without a session identity argument', async () => {
   const client = await loadClient({
     alpha: { export: () => okExport('# Alpha\n', 'Alpha--12345678.md') },
   });
 
-  assert.deepEqual(Array.from(client.exports.inject), ['slots', 'sessions', 'remote']);
+  assert.deepEqual(Array.from(client.exports.inject), ['slots', 'remote']);
   assert.equal(client.registration.options.name, 'conversation.session.header.utilities');
-  assert.ok(client.mounted.descriptors.every((value) => value.invocation.kind === 'context'));
+  assert.ok(client.mounted.descriptors.every((value) => value.invocation.kind === 'view'));
   assert.ok(client.mounted.descriptors.every((value) =>
     value.parameters.every((parameter) => parameter.wire !== 'sessionId')));
   assert.ok(!clientSource.includes('/api/conversation.export'));
   assert.ok(!clientSource.includes('/api/conversation.turns'));
   assert.ok(!clientSource.includes('fetch('));
+  assert.ok(!clientSource.includes('$setViewSession'));
+  assert.ok(!clientSource.includes('sessions.scope'));
 
   const root = client.render('alpha');
   await button(root, 'Export Chat').props.onClick();
   assert.deepEqual(JSON.parse(JSON.stringify(client.calls)), [
-    { sessionId: 'alpha', method: 'export', args: [{}] },
+    { view: 'alpha', method: 'export', args: [{}] },
   ]);
   assert.equal(client.anchors[0].download, 'Alpha--12345678.md');
   assert.equal(await client.objectUrlBlob().text(), '# Alpha\n');
   assert.deepEqual(client.revoked, ['blob:test-export']);
 });
 
-test('different views bind to independent Agent-scoped remotes', async () => {
-  const client = await loadClient();
-  const alpha = client.props('alpha');
-  const beta = client.props('beta');
+test('different physical views use independent Host-bound remotes', async () => {
+  const first = await loadClient();
+  const second = await loadClient();
+  const alpha = first.props('alpha');
+  const beta = second.props('beta');
   await alpha.exportConversation({});
   await beta.readConversationTurns();
   await beta.exportConversation({ selection: { include: [0], count: 1 } });
 
-  assert.deepEqual(JSON.parse(JSON.stringify(client.calls)), [
-    { sessionId: 'alpha', method: 'export', args: [{}] },
-    { sessionId: 'beta', method: 'turns', args: [] },
+  assert.deepEqual(JSON.parse(JSON.stringify([...first.calls, ...second.calls])), [
+    { view: 'alpha', method: 'export', args: [{}] },
+    { view: 'beta', method: 'turns', args: [] },
     {
-      sessionId: 'beta',
+      view: 'beta',
       method: 'export',
       args: [{ selection: { include: [0], count: 1 } }],
     },
@@ -228,14 +234,68 @@ test('selector loads bounded previews and exports selected indexes through the s
   await button(root, 'Export selected turns').props.onClick();
 
   assert.deepEqual(JSON.parse(JSON.stringify(client.calls)), [
-    { sessionId: 'alpha', method: 'turns', args: [] },
+    { view: 'alpha', method: 'turns', args: [] },
     {
-      sessionId: 'alpha',
+      view: 'alpha',
       method: 'export',
       args: [{ selection: { include: [1], count: 2 } }],
     },
   ]);
   assert.equal(client.anchors[0].download, 'Selected--12345678.md');
+});
+
+test('client keeps all-selected requests compact for 5,000-turn conversations', async () => {
+  const turns = Array.from({ length: 5000 }, (_unused, index) => ({
+    index,
+    human: `Question ${index}`,
+    assistant: `Answer ${index}`,
+  }));
+  const client = await loadClient({
+    alpha: {
+      turns: () => ({ ok: true, value: { ok: true, value: { turns } } }),
+      export: () => okExport('# Long conversation\n'),
+    },
+  });
+
+  let root = client.render('alpha');
+  await button(root, 'Select turns…').props.onClick();
+  root = client.render('alpha');
+  await button(root, 'Export selected turns').props.onClick();
+
+  const request = client.calls[1].args[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(request.selection)), { exclude: [], count: 5000 });
+  assert.ok(JSON.stringify(request).length < 100);
+  assert.match(client.styles[0].textContent, /overflow-y:auto/u);
+});
+
+test('client bit-packs arbitrary selections for 2,000-turn conversations', async () => {
+  const turns = Array.from({ length: 2000 }, (_unused, index) => ({
+    index,
+    human: `Question ${index}`,
+    assistant: `Answer ${index}`,
+  }));
+  const client = await loadClient({
+    alpha: {
+      turns: () => ({ ok: true, value: { ok: true, value: { turns } } }),
+      export: () => okExport('# Selected conversation\n'),
+    },
+  });
+
+  let root = client.render('alpha');
+  await button(root, 'Select turns…').props.onClick();
+  root = client.render('alpha');
+  button(root, 'Clear').props.onClick();
+  const checkboxes = elements(root).filter((element) => element.type === 'input');
+  for (let index = 1; index < checkboxes.length; index += 2) {
+    checkboxes[index].props.onChange({ target: { checked: true } });
+  }
+  root = client.render('alpha');
+  await button(root, 'Export selected turns').props.onClick();
+
+  const request = client.calls[1].args[0];
+  assert.equal(request.selection.count, 2000);
+  assert.equal(typeof request.selection.bits, 'string');
+  assert.ok(JSON.stringify(request).length < 4096);
 });
 
 test('a response from a view that navigated away cannot start a download', async () => {
