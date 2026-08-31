@@ -1,18 +1,19 @@
 # DSH Conversation Exporter
 
-DSH Conversation Exporter adds two local export actions to DeepSeek Harness (DSH) Web.
-**Export Chat** downloads the whole current conversation as clean, readable Markdown in
-one click. **Select turns…** exports a chosen subset of whole conversation turns. A turn
-means the Human message or messages plus the corresponding final Assistant response;
-selected turns keep their original chronological order, and unselected turns are omitted.
+DSH Conversation Exporter adds one grouped export control to DeepSeek Harness (DSH) Web.
+Its primary **Export Chat** action downloads the whole current conversation as clean,
+readable Markdown in one click. The adjacent options button exposes **Select turns…** for
+exporting a chosen subset of whole conversation turns. A turn means the Human message or
+messages plus the corresponding final Assistant response; selected turns keep their
+original chronological order, and unselected turns are omitted.
 
 Listed in [Awesome DSH Plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)
 under **Sessions & Messages**.
 
 ## Demo
 
-Use **Export Chat** for the full current conversation, or **Select turns…** to export
-chosen whole turns only.
+Use the primary **Export Chat** segment for the full current conversation, or open its
+options and choose **Select turns…** to export chosen whole turns only.
 
 ### Export directly from DSH Web
 
@@ -69,8 +70,8 @@ npx @deepseek-ai/dsh web
 ## Use
 
 1. Open a conversation in DSH Web.
-2. Select **Export Chat** to download the whole current conversation immediately, or
-   **Select turns…** to choose whole turns from a chronological list.
+2. Select **Export Chat** to download the whole current conversation immediately, or open
+   the adjacent export options and choose **Select turns…** to see the chronological list.
 3. If using the selector, all turns start selected. Use **Select all** or **Clear** as
    needed, then choose **Export selected turns**. Export remains disabled when none are
    selected.

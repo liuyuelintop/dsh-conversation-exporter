@@ -112,6 +112,18 @@ function button(root, label) {
   return elements(root).find((element) => element.type === 'button' && element.props.children === label);
 }
 
+function buttonByLabel(root, label) {
+  return elements(root).find((element) => element.type === 'button' && element.props['aria-label'] === label);
+}
+
+async function openTurnSelector(client, component, sessionId) {
+  let root = client.render(component, { sessionId });
+  buttonByLabel(root, 'Choose export options').props.onClick();
+  root = client.render(component, { sessionId });
+  await button(root, 'Select turns…').props.onClick();
+  return client.render(component, { sessionId });
+}
+
 test('client module mounts one additive Export Chat utility and downloads the current session', async () => {
   const requests = [];
   const client = loadClient(async (url, options) => {
@@ -149,11 +161,25 @@ test('client module mounts one additive Export Chat utility and downloads the cu
   assert.equal(client.styles.length, 1);
   assert.equal(client.styles[0].dataset.plugin, 'dsh-conversation-exporter');
 
-  const root = client.render(registration.component, { sessionId: 'session/a b' });
+  let root = client.render(registration.component, { sessionId: 'session/a b' });
   assert.equal(root.type, 'div');
+  const group = elements(root).find((element) => element.props.role === 'group');
+  assert.equal(group.props['aria-label'], 'Conversation export');
+  assert.equal(elements(group).filter((element) => element.type === 'button').length, 2);
   const exportButton = button(root, 'Export Chat');
   assert.equal(exportButton.type, 'button');
-  await exportButton.props.onClick();
+  assert.equal(exportButton.props['aria-label'], 'Export full conversation');
+  const optionsButton = buttonByLabel(root, 'Choose export options');
+  assert.equal(optionsButton.props['aria-haspopup'], 'menu');
+  assert.equal(optionsButton.props['aria-expanded'], false);
+  assert.equal(button(root, 'Select turns…'), undefined);
+  const exportPromise = exportButton.props.onClick();
+  root = client.render(registration.component, { sessionId: 'session/a b' });
+  assert.equal(button(root, 'Exporting…').props.disabled, true);
+  assert.equal(buttonByLabel(root, 'Choose export options').props.disabled, true);
+  assert.ok(elements(root).some((element) => element.props.role === 'status'
+    && element.props.children === 'Exporting the full conversation.'));
+  await exportPromise;
 
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, 'http://127.0.0.1:3080/api/conversation.export');
@@ -166,7 +192,11 @@ test('client module mounts one additive Export Chat utility and downloads the cu
   assert.equal(client.anchors[0].removed, true);
   assert.equal(await client.objectUrlBlob().text(), '# 项目架构指南\n\n---\n\n> **Human**\n\nHello\n');
   assert.deepEqual(client.revoked, ['blob:test-export']);
-  assert.deepEqual(client.stateWrites[0].map((value) => value.status), ['downloading', 'idle']);
+  assert.deepEqual(client.stateWrites[0].map((value) => value.status), ['downloading', 'success']);
+  root = client.render(registration.component, { sessionId: 'session/a b' });
+  assert.equal(button(root, 'Exported').props['aria-label'], 'Export full conversation');
+  assert.ok(elements(root).some((element) => element.props.role === 'status'
+    && element.props.children === 'Full conversation exported.'));
 });
 
 test('client module surfaces a same-origin route failure without starting a download', async () => {
@@ -220,12 +250,43 @@ test('client selector defaults all turns on, supports clear/select-all, and expo
 
   let root = client.render(component, { sessionId: 'session-select' });
   assert.equal(button(root, 'Export selected turns'), undefined);
-  await button(root, 'Select turns…').props.onClick();
+  const optionsButton = buttonByLabel(root, 'Choose export options');
+  let prevented = false;
+  optionsButton.props.onKeyDown({ key: 'ArrowDown', preventDefault: () => { prevented = true; } });
+  assert.equal(prevented, true);
+  root = client.render(component, { sessionId: 'session-select' });
+  const menu = elements(root).find((element) => element.props.role === 'menu');
+  assert.equal(menu.props['aria-label'], 'Export options');
+  assert.equal(buttonByLabel(root, 'Choose export options').props['aria-expanded'], true);
+  assert.equal(button(root, 'Select turns…').props.role, 'menuitem');
+  assert.equal(button(root, 'Select turns…').props.autoFocus, true);
+  let focusReturned = false;
+  menu.props.onKeyDown({
+    key: 'Escape',
+    preventDefault: () => {},
+    currentTarget: {
+      parentElement: {
+        querySelector: () => ({ focus: () => { focusReturned = true; } }),
+      },
+    },
+  });
+  assert.equal(focusReturned, true);
+  root = client.render(component, { sessionId: 'session-select' });
+  assert.equal(button(root, 'Select turns…'), undefined);
+
+  buttonByLabel(root, 'Choose export options').props.onClick();
+  root = client.render(component, { sessionId: 'session-select' });
+  const selectorPromise = button(root, 'Select turns…').props.onClick();
+  root = client.render(component, { sessionId: 'session-select' });
+  assert.ok(button(root, 'Export Chat').props.disabled);
+  assert.ok(buttonByLabel(root, 'Choose export options').props.disabled);
+  assert.ok(elements(root).some((element) => element.props.children === 'Loading conversation turns…'));
+  await selectorPromise;
+  root = client.render(component, { sessionId: 'session-select' });
 
   assert.equal(requests[0].url, 'http://127.0.0.1:3080/api/conversation.turns');
   assert.equal(requests[0].options.body, JSON.stringify({ sessionId: 'session-select' }));
 
-  root = client.render(component, { sessionId: 'session-select' });
   const checkboxes = elements(root).filter((element) => element.type === 'input' && element.props.type === 'checkbox');
   assert.equal(checkboxes.length, 2);
   assert.ok(checkboxes.every((checkbox) => checkbox.props.checked));
@@ -246,7 +307,12 @@ test('client selector defaults all turns on, supports clear/select-all, and expo
   selected[0].props.onChange({ target: { checked: false } });
 
   root = client.render(component, { sessionId: 'session-select' });
-  await button(root, 'Export selected turns').props.onClick();
+  const selectedExportPromise = button(root, 'Export selected turns').props.onClick();
+  root = client.render(component, { sessionId: 'session-select' });
+  assert.equal(button(root, 'Exporting…').props.disabled, true);
+  assert.ok(elements(root).some((element) => element.props.role === 'status'
+    && element.props.children === 'Exporting selected conversation turns.'));
+  await selectedExportPromise;
 
   assert.equal(requests.length, 2);
   assert.equal(requests[1].url, 'http://127.0.0.1:3080/api/conversation.export');
@@ -256,6 +322,38 @@ test('client selector defaults all turns on, supports clear/select-all, and expo
   }));
   assert.equal(client.anchors.length, 1);
   assert.equal(client.anchors[0].download, 'Selected-title--12345678.md');
+  root = client.render(component, { sessionId: 'session-select' });
+  assert.ok(buttonByLabel(root, 'Selected turns exported; choose export options'));
+  assert.ok(elements(root).some((element) => element.props.role === 'status'
+    && element.props.children === 'Selected conversation turns exported.'));
+});
+
+test('client keeps the selector open and announces a selected-export failure', async () => {
+  const client = loadClient(async (url) => {
+    if (String(url).endsWith('/api/conversation.turns')) {
+      return Response.json({ turns: [{ index: 0, human: 'Question', assistant: 'Answer' }] });
+    }
+    return new Response('selection stale', { status: 409 });
+  });
+  let component;
+  client.exports.apply({
+    slots: {
+      inject: (_name, callback) => callback(),
+      register: (_options, value) => {
+        component = value;
+        return () => {};
+      },
+    },
+  });
+
+  let root = await openTurnSelector(client, component, 'session-stale');
+  await button(root, 'Export selected turns').props.onClick();
+  root = client.render(component, { sessionId: 'session-stale' });
+
+  assert.ok(elements(root).some((element) => element.props.role === 'dialog'));
+  const alert = elements(root).find((element) => element.props.role === 'alert');
+  assert.match(alert.props.children, /HTTP 409 selection stale/u);
+  assert.equal(button(root, 'Export selected turns').props.disabled, false);
 });
 
 test('client keeps all-selected requests compact for long conversations', async () => {
@@ -281,9 +379,7 @@ test('client keeps all-selected requests compact for long conversations', async 
     },
   });
 
-  let root = client.render(component, { sessionId: 'session-long' });
-  await button(root, 'Select turns…').props.onClick();
-  root = client.render(component, { sessionId: 'session-long' });
+  let root = await openTurnSelector(client, component, 'session-long');
   assert.equal(button(root, 'Export selected turns').props.disabled, false);
   await button(root, 'Export selected turns').props.onClick();
 
@@ -318,9 +414,7 @@ test('client bit-packs large arbitrary selections within the existing request bo
     },
   });
 
-  let root = client.render(component, { sessionId: 'session-long-arbitrary' });
-  await button(root, 'Select turns…').props.onClick();
-  root = client.render(component, { sessionId: 'session-long-arbitrary' });
+  let root = await openTurnSelector(client, component, 'session-long-arbitrary');
   button(root, 'Clear').props.onClick();
   const checkboxes = elements(root).filter((element) => element.type === 'input' && element.props.type === 'checkbox');
   for (let index = 1; index < checkboxes.length; index += 2) {
