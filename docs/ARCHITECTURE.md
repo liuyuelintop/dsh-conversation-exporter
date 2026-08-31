@@ -214,15 +214,14 @@ append a later `source.kind:'provider'` title. `sessionQuery.readSession(id)` re
 complete detached event log, so V0.2 mirrors the official last-wins fold over that existing
 snapshot and never invokes an LLM itself.
 
-### F18 — Current-session authorization boundary (rc.7)
+### F18 — Current-session authorization boundary (Host view Context)
 
-DSH rc.7 registers an `agent` Context on both sides of Typert Remote: the client derives
-identity from `ctx.sessions.scope(...)`, while the Host resolves that identity to the live
-Agent's scoped Context. A Context-only descriptor therefore exposes no root/direct method.
-The Gateway fetches the service through that resolved Context, rebinding its `ctx`; the
-exporter then requires `ctx.agents.get(ctx.agent.id) === ctx.agent` and reads only
-`ctx.agent.session`. This is the authoritative current-view boundary used by production.
-The raw `/api/conversation.export` and `/api/conversation.turns` routes were removed.
+The DSH fork at `5c256da8c50a2b7208503423be0ceb4a8fb249d0` binds the displayed Session to
+the physical Gateway WebSocket and exposes a unary-only Typert `view` receiver. Navigation
+immediately invalidates the prior binding and active view calls; socket disposal destroys
+the binding. The plugin's Remote descriptors carry no caller-selected identity, and the
+Host reads the bound Session through `sessionQuery`. The raw
+`/api/conversation.export` and `/api/conversation.turns` routes remain removed.
 
 ## Stage 0 spike architecture — TEST/DEBUG path only
 
@@ -272,13 +271,13 @@ Deterministic rules (documented here and enforced by tests):
 
 ```text
 conversation.session.header.utilities (current DSH view)
-      │  ctx.sessions.scope(sessionId) — UI binding only
+      │  global view Remote — no identity argument
       ▼
-Agent-scoped conversationExporter Remote (no identity business parameter)
-      │  DSH resolves wire identity to the exact live Agent Context
+view-scoped conversationExporter Remote
+      │  Gateway resolves the physical socket's Host binding
       ▼
-Host verifies agents.get(agent.id) === agent
-      │  snapshots agent.session.header + agent.session.events
+Host view Context supplies viewSessionId
+      │  sessionQuery snapshots header + events
       ▼
 immutable live-Session snapshot
       │  extract title + conversation → render protected Markdown
@@ -297,14 +296,14 @@ intercepted.
 
 ## V0.3 selective-turn extension
 
-Full export calls the Agent-scoped `export({})` Remote and takes the fast live Session →
+Full export calls the view-scoped `export({})` Remote and takes the fast live Session →
 extract → render path. The plugin request has no session-identity field.
 
 ```text
-Select turns… (current scoped Remote)
+Select turns… (current physical-view Remote)
       │  turns() — no arguments
       ▼
-exact live Agent Session
+exact Host-bound view Session
       ▼
 extractConversation(events) — existing privacy filter
       │  discard raw turn ids; collapse whitespace; cap previews at 180 characters
@@ -333,8 +332,8 @@ default all-selected request constant-size; a validated base64 bitset keeps larg
 arbitrary selections inside the unchanged 4 KiB request limit. Both client and host block
 zero selected turns.
 
-Both methods are Context-only strict Remotes. DSH selects their receiver from the calling
-view's Agent scope; a missing or stale scope fails before conversation content is returned.
+Both methods are unary view-only strict Remotes. DSH selects their receiver from the
+calling physical WebSocket's Host binding; a missing or stale binding fails before conversation content is returned.
 The client also discards an asynchronous result after that component navigates to another
 session. The extraction, privacy, title, filename, Markdown renderer, CLI/debug path, and
 official Session Log endpoint remain unchanged.

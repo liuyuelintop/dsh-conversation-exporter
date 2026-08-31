@@ -1,7 +1,7 @@
 /**
  * Deterministic DSH Web production core.
  *
- * The Host Remote service supplies one agent-owned live Session. This module
+ * The Host Remote service supplies one Host-bound Web-view Session. This module
  * extracts, filters, previews, and renders that snapshot; it never resolves a
  * caller-provided identity.
  */
@@ -22,16 +22,16 @@ export class RequestBoundaryError extends Error {
 
 function canonicalSessionSnapshot(requestedSessionId, snapshot) {
   if (snapshot === null || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
-    throw new TypeError('agent session returned no snapshot object');
+    throw new TypeError('view session returned no snapshot object');
   }
   if (snapshot.session === null || typeof snapshot.session !== 'object' || Array.isArray(snapshot.session)) {
-    throw new TypeError('agent session returned no session header');
+    throw new TypeError('view session returned no session header');
   }
   if (String(snapshot.session.id) !== requestedSessionId) {
-    throw new TypeError('agent session returned a different session');
+    throw new TypeError('view session returned a different session');
   }
   if (!Array.isArray(snapshot.events)) {
-    throw new TypeError('agent session returned no event array');
+    throw new TypeError('view session returned no event array');
   }
   return extractConversation(snapshot.events);
 }

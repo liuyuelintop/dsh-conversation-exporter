@@ -1,7 +1,6 @@
-/* Strict Host Remote descriptors for the session-scoped export capability. */
+/* Strict Host Remote descriptors for the Host-bound Web-view export capability. */
 import { z } from 'zod';
 
-const sessionId = z.string().min(1).readonly();
 const indexList = z.array(z.number().int().nonnegative()).readonly();
 const selection = z.union([
   z.object({ include: indexList, count: z.number().int().nonnegative() }).strict().readonly(),
@@ -41,16 +40,7 @@ const turnsResult = z.union([
   }).strict().readonly(),
 ]);
 
-const agentContext = {
-  kind: 'context',
-  context: 'agent',
-  wire: 'agentId',
-  codec: {
-    mode: 'strict',
-    typeSymbol: '@deepseek-ai/dsh-session/types#SessionId',
-    schema: sessionId,
-  },
-};
+const viewContext = { kind: 'view' };
 
 const descriptors = [
   {
@@ -58,7 +48,7 @@ const descriptors = [
     service: 'conversationExporter',
     namespace: 'conversationExporter',
     method: 'export',
-    invocation: agentContext,
+    invocation: viewContext,
     parameters: [{
       name: 'request',
       wire: 'request',
@@ -80,7 +70,7 @@ const descriptors = [
     service: 'conversationExporter',
     namespace: 'conversationExporter',
     method: 'turns',
-    invocation: agentContext,
+    invocation: viewContext,
     parameters: [],
     result: {
       mode: 'strict',
